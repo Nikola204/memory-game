@@ -231,10 +231,37 @@ button:focus-visible, .name-fields input:focus-visible, .file-picker:focus-withi
   .file-picker:hover, .actions button.secondary:hover { border-color: #ad758e; }
 }
 @media (max-width: 760px) {
-  .board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(44px, 1fr));
+    height: max(18rem, calc(100svh - 5rem));
+    gap: .28rem;
+  }
+  .card { aspect-ratio: auto; }
   .game:has(.board:not([hidden])) #status { flex-basis: 100%; }
+}
+#confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#confetti span {
+  position: absolute;
+  top: -1rem;
+  left: var(--left);
+  width: .45rem;
+  height: .75rem;
+  border-radius: .12rem;
+  animation: confetti-fall var(--duration) var(--delay) ease-in both;
+}
+@keyframes confetti-fall {
+  from { transform: translateY(-1rem) rotate(0); }
+  to { transform: translate(var(--drift), 105vh) rotate(650deg); opacity: .2; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --flip-duration: 0ms; }
   .player, .card-face, .match-mark { transition: none; }
+  #confetti { display: none; }
 }

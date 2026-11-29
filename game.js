@@ -17,6 +17,7 @@ const replay = document.querySelector("#replay");
 const input = document.querySelector("#photos");
 const pickerLabel = document.querySelector("#picker-label");
 const photoStatus = document.querySelector("#photo-status");
+const confetti = document.querySelector("#confetti");
 
 let photos = [];
 let names = [];
@@ -46,6 +47,7 @@ function updateScores() {
 }
 
 function startGame() {
+  confetti.replaceChildren();
   clearTimeout(hideTimer);
   hideTimer = null;
   first = null;
@@ -125,10 +127,28 @@ function flip(card) {
   if (finished) {
     status.textContent = points[0] === points[1] ? "Neriješeno!" :
       "Pobjeda: " + names[points[0] > points[1] ? 0 : 1] + "!";
+    if (points[0] !== points[1]) celebrate();
   } else {
     status.textContent = "Pogodak! Još jedan potez za " + names[player] + ".";
   }
   updateScores();
+}
+
+function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const colors = ["#f1b9bb", "#ffd082", "#a3d3b8", "#ddadff", "#fbede6"];
+  const pieces = Array.from({ length: 42 }, (_, index) => {
+    const piece = document.createElement("span");
+    piece.style.setProperty("--left", Math.random() * 100 + "%");
+    piece.style.setProperty("--drift", (Math.random() - .5) * 28 + "vw");
+    piece.style.setProperty("--delay", Math.random() * .45 + "s");
+    piece.style.setProperty("--duration", 1 + Math.random() * .75 + "s");
+    piece.style.background = colors[index % colors.length];
+    piece.addEventListener("animationend", () => piece.remove(), { once: true });
+    return piece;
+  });
+  confetti.replaceChildren(...pieces);
 }
 
 async function checkPhotos(urls) {
@@ -160,6 +180,7 @@ setup.addEventListener("submit", event => {
   board.firstElementChild.focus({ preventScroll: true });
 });
 changePlayers.addEventListener("click", () => {
+  confetti.replaceChildren();
   clearTimeout(hideTimer);
   hideTimer = null;
   first = null;
