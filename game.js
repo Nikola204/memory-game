@@ -62,6 +62,7 @@ function startGame() {
   scores.hidden = false;
   progress.hidden = false;
   replay.hidden = false;
+  replay.textContent = "Nova partija";
   changePlayers.hidden = false;
   status.textContent = "Na potezu: " + names[player] + ". Okreni dvije karte.";
   updateScores();
@@ -125,9 +126,13 @@ function flip(card) {
   points[player]++;
   finished = points[0] + points[1] === pairsPerGame;
   if (finished) {
-    status.textContent = points[0] === points[1] ? "Neriješeno!" :
-      "Pobjeda: " + names[points[0] > points[1] ? 0 : 1] + "!";
-    if (points[0] !== points[1]) celebrate();
+    if (points[0] === points[1]) {
+      status.textContent = "Uff, close one! Time for a rematch.";
+      replay.textContent = "Revanš";
+    } else {
+      status.textContent = "Pobjeda: " + names[points[0] > points[1] ? 0 : 1] + "!";
+      celebrate();
+    }
   } else {
     status.textContent = "Pogodak! Još jedan potez za " + names[player] + ".";
   }
