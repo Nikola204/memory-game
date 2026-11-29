@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { randomBytes, randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { WebSocket, WebSocketServer } from "ws";
 
 const rooms = new Map();
 const roomLifetime = 2 * 60 * 60 * 1000;
@@ -25,7 +26,7 @@ function reset(room) {
   room.points = [0, 0];
   room.open = [];
   room.matched = new Set();
-  room.hideAt = 0;
+  room.hideTimer = null;
   room.forfeited = null;
 }
 
@@ -34,12 +35,11 @@ function isFinished(room) {
 }
 
 function advance(room) {
-  if (room.hideAt && Date.now() >= room.hideAt) {
-    room.open = [];
-    room.hideAt = 0;
-    room.turn = 1 - room.turn;
-    room.revision++;
-  }
+  room.hideTimer = null;
+  room.open = [];
+  room.turn = 1 - room.turn;
+  room.revision++;
+  broadcast(room);
 }
 
 function state(room, seat) {
@@ -47,12 +47,20 @@ function state(room, seat) {
     seat, round: room.round, revision: room.revision, turn: room.turn,
     names: room.players.map(player => player.name), points: room.points,
     waiting: room.players.length === 1, finished: isFinished(room), forfeited: room.forfeited,
-    mismatch: room.hideAt !== 0, open: room.open,
+    mismatch: Boolean(room.hideTimer), open: room.open,
     cards: room.deck.map((photo, index) => ({
       photo: room.open.includes(index) || room.matched.has(index) ? photo : null,
       matched: room.matched.has(index)
     }))
   };
+}
+
+function sendState(socket, room, seat) {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(state(room, seat)));
+}
+
+function broadcast(room) {
+  for (const [socket, seat] of room.sockets) sendState(socket, room, seat);
 }
 
 function fail(code, message) {
@@ -90,7 +98,7 @@ async function api(request, response, pathname) {
     const creator = newPlayer(await body(request));
     if (rooms.size >= 500) fail(503, "Trenutačno nema slobodnih soba.");
     const id = randomBytes(12).toString("base64url");
-    const room = { players: [creator], round: 0, revision: 0, touched: Date.now() };
+    const room = { players: [creator], sockets: new Map(), round: 0, revision: 0, touched: Date.now() };
     reset(room);
     rooms.set(id, room);
     return json(response, { id, token: creator.token, state: state(room, 0) }, 201);
@@ -111,6 +119,7 @@ async function api(request, response, pathname) {
     room.players.push(guest);
     room.touched = Date.now();
     room.revision++;
+    broadcast(room);
     return json(response, { id, token: guest.token, state: state(room, 1) });
   }
 
@@ -118,21 +127,23 @@ async function api(request, response, pathname) {
   const seat = room.players.findIndex(player => authorization === "Bearer " + player.token);
   if (seat < 0) fail(401, "Otvori pozivni link za pristup sobi.");
   room.touched = Date.now();
-  advance(room);
   if (!action && request.method === "GET") return json(response, state(room, seat));
   if (request.method !== "POST") fail(405, "Nepodržana radnja.");
 
   if (action === "surrender" && data.round === room.round && room.players.length === 2 && !isFinished(room)) {
     room.forfeited = seat;
     room.open = [];
-    room.hideAt = 0;
+    clearTimeout(room.hideTimer);
+    room.hideTimer = null;
     room.revision++;
+    broadcast(room);
     return json(response, state(room, seat));
   }
   if (data.revision !== room.revision) return json(response, state(room, seat));
+  const previousRevision = room.revision;
   if (action === "rematch" && isFinished(room)) {
     reset(room);
-  } else if (action === "flip" && room.players.length === 2 && !isFinished(room) && room.turn === seat && !room.hideAt) {
+  } else if (action === "flip" && room.players.length === 2 && !isFinished(room) && room.turn === seat && !room.hideTimer) {
     const index = data.index;
     if (!Number.isInteger(index) || index < 0 || index >= 24) fail(400, "Nepoznata karta.");
     if (!room.matched.has(index) && !room.open.includes(index)) {
@@ -145,22 +156,26 @@ async function api(request, response, pathname) {
           room.points[seat]++;
           room.open = [];
         } else {
-          room.hideAt = Date.now() + 1500;
+          room.hideTimer = setTimeout(() => advance(room), 1500);
         }
       }
     }
   }
+  if (room.revision !== previousRevision) broadcast(room);
   json(response, state(room, seat));
 }
 
 setInterval(() => {
   const now = Date.now();
   for (const [id, room] of rooms) {
-    if (now - room.touched > roomLifetime) rooms.delete(id);
+    if (now - room.touched > roomLifetime) {
+      for (const socket of room.sockets.keys()) socket.close(4404);
+      rooms.delete(id);
+    }
   }
 }, 60_000).unref();
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   try {
     const { pathname } = new URL(request.url, "http://localhost");
     if (pathname.startsWith("/api/")) return await api(request, response, pathname);
@@ -180,6 +195,50 @@ createServer(async (request, response) => {
     if (code === 500) console.error(error);
     json(response, { error: code === 500 ? "Došlo je do pogreške." : error.message }, code);
   }
-}).listen(port, process.env.HOST ?? "127.0.0.1", () => {
+});
+
+const sockets = new WebSocketServer({ server, path: "/api/live", maxPayload: 512 });
+sockets.on("connection", socket => {
+  let room;
+  const deadline = setTimeout(() => socket.terminate(), 5000);
+  socket.alive = true;
+  socket.on("error", () => socket.terminate());
+  socket.on("pong", () => {
+    socket.alive = true;
+    if (room) room.touched = Date.now();
+  });
+  socket.on("close", () => {
+    clearTimeout(deadline);
+    room?.sockets.delete(socket);
+  });
+  socket.once("message", message => {
+    let credentials;
+    try { credentials = JSON.parse(message.toString()); }
+    catch { return socket.close(4401); }
+    if (typeof credentials?.id !== "string" || typeof credentials.token !== "string") return socket.close(4401);
+    const candidate = rooms.get(credentials.id);
+    if (!candidate || Date.now() - candidate.touched > roomLifetime) return socket.close(4404);
+    const seat = candidate.players.findIndex(player => player.token === credentials.token);
+    if (seat < 0) return socket.close(4401);
+    clearTimeout(deadline);
+    room = candidate;
+    room.touched = Date.now();
+    room.sockets.set(socket, seat);
+    sendState(socket, room, seat);
+  });
+});
+
+setInterval(() => {
+  for (const socket of sockets.clients) {
+    if (!socket.alive) {
+      socket.terminate();
+    } else {
+      socket.alive = false;
+      socket.ping();
+    }
+  }
+}, 25_000).unref();
+
+server.listen(port, process.env.HOST ?? "127.0.0.1", () => {
   console.log("Igra je dostupna na http://localhost:" + port);
 });

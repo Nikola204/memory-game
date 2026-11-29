@@ -12,7 +12,8 @@ if (onlineMode) {
   let token = roomId ? sessionStorage.getItem("memory-room:" + roomId) : null;
   let current = null;
   let busy = false;
-  let stopped = false;
+  let connected = false;
+  let retryDelay = 500;
 
   setup.hidden = true;
   document.querySelector("#online-mode").hidden = true;
@@ -108,33 +109,45 @@ if (onlineMode) {
     updateScores();
   }
 
-  async function poll() {
-    if (stopped) return;
-    try {
-      render(await request("/" + roomId));
-      connection.textContent = "";
-    } catch (error) {
-      if (error.status === 404 || error.status === 401) {
-        stopped = true;
+  function connect() {
+    const url = new URL("/api/live", location.origin);
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(url);
+    const deadline = setTimeout(() => socket.close(), 8000);
+
+    socket.addEventListener("open", () => socket.send(JSON.stringify({ id: roomId, token })));
+    socket.addEventListener("message", event => {
+      clearTimeout(deadline);
+      if (!connected) connection.textContent = "";
+      connected = true;
+      retryDelay = 500;
+      render(JSON.parse(event.data));
+    });
+    socket.addEventListener("close", event => {
+      clearTimeout(deadline);
+      connected = false;
+      if (event.code === 4404 || event.code === 4401) {
         sessionStorage.removeItem("memory-room:" + roomId);
         board.querySelectorAll("button").forEach(button => { button.disabled = true; });
         onlineReplay.hidden = true;
         surrender.hidden = true;
         invite.hidden = true;
-        connection.textContent = error.message + " Vrati se na početak za novu sobu.";
-      } else {
-        connection.textContent = "Veza je prekinuta. Pokušavam ponovno…";
+        status.textContent = "Soba više nije dostupna.";
+        connection.textContent = "Vrati se na početak za novu sobu.";
+        return;
       }
-    }
-    if (!stopped) setTimeout(poll, 450);
+      connection.textContent = "Veza je prekinuta. Pokušavam ponovno…";
+      setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 8000);
+    });
   }
 
   async function move(action, data = {}) {
-    if (busy || stopped) return;
+    if (busy || !connected) return;
     busy = true;
     try {
       render(await request("/" + roomId + "/" + action, { ...data, revision: current.revision, round: current.round }));
-      connection.textContent = "";
+      if (connected) connection.textContent = "";
     } catch (error) {
       connection.textContent = error.message;
     } finally {
@@ -158,7 +171,7 @@ if (onlineMode) {
       history.replaceState(null, "", url);
       render(result.state);
       connection.textContent = "";
-      poll();
+      connect();
     } catch (error) {
       connection.textContent = error.message;
     } finally {
@@ -179,5 +192,5 @@ if (onlineMode) {
   surrender.addEventListener("click", () => {
     if (confirm("Predati trenutni meč?")) move("surrender");
   });
-  if (token) poll();
+  if (token) connect();
 }

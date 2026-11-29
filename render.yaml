@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     branch: online
-    buildCommand: node --check server.mjs
+    buildCommand: npm ci && node --check server.mjs
     startCommand: node server.mjs
     healthCheckPath: /
     envVars:
