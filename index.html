@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#180f18">
+  <title>Naše uspomene</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="greeting">Sretan rođendan, ljubavi! <span aria-hidden="true">♥</span></p>
+      <h1>Naše uspomene</h1>
+    </header>
+    <section class="game" aria-label="Igra memorije za dvoje">
+      <div class="panel">
+        <form id="player-setup">
+          <h2>Tko igra?</h2>
+          <div class="name-fields">
+            <label for="first-player">Igrač 1
+              <input id="first-player" name="first-player" type="text" maxlength="30" required>
+            </label>
+            <label for="second-player">Igrač 2
+              <input id="second-player" name="second-player" type="text" maxlength="30" required>
+            </label>
+          </div>
+          <div class="actions">
+            <button type="submit" id="start" disabled>Započni igru</button>
+          </div>
+        </form>
+        <div class="scores" hidden>
+          <div class="player"><span></span><strong>0</strong></div>
+          <div class="player"><span></span><strong>0</strong></div>
+        </div>
+        <p class="progress" id="progress" hidden></p>
+        <p id="status" role="status">Odaberi barem 12 vaših fotografija s mobitela ili računala.</p>
+      </div>
+      <div class="board" id="board" role="group" aria-label="Karte" hidden></div>
+      <div class="game-controls">
+        <div class="actions">
+          <button type="button" id="replay" hidden>Nova partija</button>
+          <button type="button" id="change-players" class="secondary" hidden>Promijeni igrače</button>
+          <label class="file-picker">
+            <span id="picker-label">Odaberi fotografije</span>
+            <input id="photos" type="file" accept="image/*" multiple>
+          </label>
+        </div>
+        <p id="photo-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
