@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: memory-game-online
+    runtime: node
+    plan: free
+    branch: online
+    buildCommand: node --check server.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

@@ -2,6 +2,8 @@ const includedPhotos = Array.from({ length: 25 }, (_, index) =>
   "photos/" + String(index + 1).padStart(2, "0") + ".jpg"
 );
 const pairsPerGame = 12;
+const pageParams = new URLSearchParams(location.search);
+const onlineMode = pageParams.has("room") || pageParams.has("online");
 const board = document.querySelector("#board");
 const status = document.querySelector("#status");
 const scores = document.querySelector(".scores");
@@ -18,6 +20,8 @@ const input = document.querySelector("#photos");
 const pickerLabel = document.querySelector("#picker-label");
 const photoStatus = document.querySelector("#photo-status");
 const confetti = document.querySelector("#confetti");
+const photoViewer = document.querySelector("#photo-viewer");
+const fullPhoto = photoViewer.querySelector("img");
 
 let photos = [];
 let names = [];
@@ -58,6 +62,7 @@ function startGame() {
   const selection = shuffled(photos).slice(0, pairsPerGame);
   const deck = shuffled([...selection, ...selection]);
   board.replaceChildren(...deck.map(makeCard));
+  board.classList.remove("review");
   board.hidden = false;
   scores.hidden = false;
   progress.hidden = false;
@@ -68,7 +73,7 @@ function startGame() {
   updateScores();
 }
 
-function makeCard(photo, index) {
+function createCardButton() {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "card";
@@ -77,11 +82,27 @@ function makeCard(photo, index) {
       <span class="card-face card-cover">♥</span>
       <span class="card-face card-photo"><img alt="" draggable="false"><span class="match-mark">✓</span></span>
     </span>`;
+  return button;
+}
+
+function openPhoto(photo) {
+  fullPhoto.src = photo;
+  photoViewer.showModal();
+}
+
+function makeCard(photo, index) {
+  const button = createCardButton();
   button.querySelector("img").src = photo;
   const label = "Karta " + (index + 1);
   const card = { photo, button, label };
   showCard(card, false);
-  button.addEventListener("click", () => flip(card));
+  button.addEventListener("click", () => {
+    if (finished) {
+      openPhoto(photo);
+    } else {
+      flip(card);
+    }
+  });
   return button;
 }
 
@@ -97,7 +118,7 @@ function markMatched(card) {
 }
 
 function flip(card) {
-  if (hideTimer !== null || card === first || card.button.disabled || finished) return;
+  if (hideTimer !== null || card === first || card.button.disabled) return;
 
   showCard(card, true);
   if (first === null) {
@@ -132,6 +153,12 @@ function flip(card) {
     } else {
       status.textContent = "Pobjeda: " + names[points[0] > points[1] ? 0 : 1] + "!";
       celebrate();
+    }
+    status.textContent += " Dodirni kartu za cijelu fotografiju.";
+    board.classList.add("review");
+    for (const [index, button] of [...board.children].entries()) {
+      button.disabled = false;
+      button.setAttribute("aria-label", "Otvori fotografiju s karte " + (index + 1));
     }
   } else {
     status.textContent = "Pogodak! Još jedan potez za " + names[player] + ".";
@@ -200,6 +227,10 @@ changePlayers.addEventListener("click", () => {
   status.textContent = "Igrač 1 započinje partiju.";
   nameFields[0].focus();
 });
+photoViewer.addEventListener("close", () => fullPhoto.removeAttribute("src"));
+photoViewer.addEventListener("click", event => {
+  if (event.target === photoViewer) photoViewer.close();
+});
 replay.addEventListener("click", startGame);
 input.addEventListener("change", async () => {
   const files = [...input.files];
@@ -253,4 +284,4 @@ async function loadIncludedPhotos() {
   }
 }
 
-loadIncludedPhotos();
+if (!onlineMode) loadIncludedPhotos();

@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#180f18">
-  <title>Naše uspomene</title>
+  <title>Sretan rođendan, ljubavi ♥</title>
   <link rel="stylesheet" href="style.css">
   <script src="game.js" defer></script>
+  <script src="online.js" defer></script>
 </head>
 <body>
   <main>
     <header>
-      <p class="greeting">Sretan rođendan, ljubavi! <span aria-hidden="true">♥</span></p>
-      <h1>Naše uspomene</h1>
+      <h1><span class="birthday-accent">Sretan rođendan, ljubavi <span class="birthday-heart" aria-hidden="true">♥</span></span></h1>
     </header>
     <section class="game" aria-label="Igra memorije za dvoje">
       <div class="panel">
@@ -28,8 +28,26 @@
           </div>
           <div class="actions">
             <button type="submit" id="start" disabled>Započni igru</button>
+            <a id="online-mode" class="action-link" href="?online=1">Igraj online</a>
           </div>
         </form>
+        <form id="room-setup" hidden>
+          <h2>Igraj online</h2>
+          <div class="name-fields">
+            <label for="room-name">Tvoje ime
+              <input id="room-name" type="text" maxlength="30" required>
+            </label>
+          </div>
+          <div class="actions">
+            <button type="submit" id="room-submit">Napravi sobu</button>
+          </div>
+        </form>
+        <div id="invite" hidden>
+          <div class="name-fields">
+            <label for="invite-link">Pozivni link<input id="invite-link" type="url" readonly></label>
+          </div>
+          <div class="actions"><button id="copy-invite" type="button">Kopiraj link</button></div>
+        </div>
         <div class="scores" hidden>
           <div class="player"><span></span><strong>0</strong></div>
           <div class="player"><span></span><strong>0</strong></div>
@@ -41,16 +59,26 @@
       <div class="game-controls">
         <div class="actions">
           <button type="button" id="replay" hidden>Nova partija</button>
+          <button type="button" id="online-replay" hidden>Revanš</button>
           <button type="button" id="change-players" class="secondary" hidden>Promijeni igrače</button>
+          <button type="button" id="surrender" class="secondary" hidden>Predaj meč</button>
+          <a id="local-mode" class="action-link" href="./" hidden>Početna</a>
           <label class="file-picker">
             <span id="picker-label">Odaberi fotografije</span>
             <input id="photos" type="file" accept="image/*" multiple>
           </label>
         </div>
         <p id="photo-status" role="status"></p>
+        <p id="connection" role="status"></p>
       </div>
     </section>
   </main>
   <div id="confetti" aria-hidden="true"></div>
+  <dialog id="photo-viewer" aria-label="Cijela fotografija">
+    <form method="dialog">
+      <button type="submit" aria-label="Zatvori fotografiju" autofocus>×</button>
+    </form>
+    <img alt="Fotografija s karte">
+  </dialog>
 </body>
 </html>

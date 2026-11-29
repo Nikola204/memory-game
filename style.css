@@ -24,10 +24,16 @@ main {
   padding: clamp(1.25rem, 4vw, 3.5rem) clamp(.9rem, 4vw, 2.5rem);
 }
 
-header { margin-bottom: clamp(1.25rem, 4vw, 2.5rem); }
-.greeting { margin: 0 0 .45rem; color: var(--rose); font-size: .9rem; font-weight: 600; }
+header { margin-bottom: clamp(1.25rem, 4vw, 2.5rem); text-align: center; }
+.birthday-accent { color: #ffc0cb; white-space: nowrap; }
+.birthday-heart {
+  color: #fa759d;
+  font-size: .78em;
+  text-shadow: 0 0 .55em #fa759d55;
+}
 h1 {
   margin: 0;
+  color: #ffded7;
   font: normal clamp(2.65rem, 8vw, 5.4rem)/1 Georgia, serif;
   letter-spacing: -.055em;
 }
@@ -79,7 +85,7 @@ main:has(.board:not([hidden])) > header { display: none; }
   min-height: 0;
   font-size: .875rem;
 }
-#player-setup h2 {
+#player-setup h2, #room-setup h2 {
   margin: 0 0 1rem;
   font: normal 1.75rem Georgia, serif;
 }
@@ -182,6 +188,7 @@ main:has(.board:not([hidden])) > header { display: none; }
   object-position: center 38%;
 }
 .card.matched { cursor: default; }
+.board.review .card:not(:disabled) { cursor: zoom-in; }
 .card.matched .card-photo { border: 2px solid #a3d3b8; }
 .match-mark {
   position: absolute;
@@ -201,7 +208,7 @@ main:has(.board:not([hidden])) > header { display: none; }
 .card.matched .match-mark { opacity: 1; }
 
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.actions button, .file-picker {
+.actions button, .file-picker, .action-link {
   display: inline-grid;
   place-items: center;
   min-height: 44px;
@@ -215,12 +222,13 @@ main:has(.board:not([hidden])) > header { display: none; }
 .actions button { background: #f1b9bb; color: #3a202f; }
 .actions button:disabled { opacity: .55; cursor: default; }
 .actions button.secondary { background: transparent; border-color: var(--line); color: #fbede6; }
+.action-link { color: inherit; border-color: var(--line); text-decoration: none; }
 .file-picker { position: relative; border-color: var(--line); color: #fbede6; }
 .file-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-picker:has(input:disabled) { opacity: .65; cursor: wait; }
-#photo-status { margin: .65rem 0 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
-#photo-status:empty { display: none; }
-button:focus-visible, .name-fields input:focus-visible, .file-picker:focus-within {
+#photo-status, #connection { margin: .65rem 0 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+#photo-status:empty, #connection:empty { display: none; }
+button:focus-visible, .name-fields input:focus-visible, .file-picker:focus-within, .action-link:focus-visible {
   outline: 2px solid #ffd1c8;
   outline-offset: 3px;
 }
@@ -228,7 +236,7 @@ button:focus-visible, .name-fields input:focus-visible, .file-picker:focus-withi
 @media (hover: hover) {
   .card:not(.open):hover .card-cover { border-color: #ffc5ca; }
   .actions button:not(:disabled, .secondary):hover { background: #ffd0d0; }
-  .file-picker:hover, .actions button.secondary:hover { border-color: #ad758e; }
+  .file-picker:hover, .actions button.secondary:hover, .action-link:hover { border-color: #ad758e; }
 }
 @media (max-width: 760px) {
   .board {
@@ -259,6 +267,34 @@ button:focus-visible, .name-fields input:focus-visible, .file-picker:focus-withi
 @keyframes confetti-fall {
   from { transform: translateY(-1rem) rotate(0); }
   to { transform: translate(var(--drift), 105vh) rotate(650deg); opacity: .2; }
+}
+#photo-viewer {
+  max-width: 94vw;
+  max-height: 94dvh;
+  padding: 0;
+  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: #180f18;
+}
+#photo-viewer::backdrop { background: #0d060de8; }
+#photo-viewer img {
+  display: block;
+  max-width: min(92vw, 56rem);
+  max-height: 88dvh;
+  border-radius: inherit;
+  object-fit: contain;
+}
+#photo-viewer form { position: absolute; top: .35rem; right: .35rem; }
+#photo-viewer button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rose);
+  border-radius: 50%;
+  background: #251725;
+  color: #fbede6;
+  font: 1.6rem/1 system-ui, sans-serif;
+  cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --flip-duration: 0ms; }
