@@ -1,6 +1,4 @@
-const includedPhotos = Array.from({ length: 25 }, (_, index) =>
-  "photos/" + String(index + 1).padStart(2, "0") + ".jpg"
-);
+const includedPhotos = globalThis.memoryPhotos;
 const pairsPerGame = 12;
 const pageParams = new URLSearchParams(location.search);
 const onlineMode = pageParams.has("room") || pageParams.has("online");

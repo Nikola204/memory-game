@@ -2,8 +2,11 @@ import { createServer } from "node:http";
 import { randomBytes, randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { WebSocket, WebSocketServer } from "ws";
+import "./photo-catalog.js";
 
 const rooms = new Map();
+const photoFiles = new Set(globalThis.memoryPhotos);
+const pageFiles = new Set(["index.html", "game.js", "online.js", "style.css", "photo-catalog.js"]);
 const roomLifetime = 2 * 60 * 60 * 1000;
 const port = Number(process.env.PORT ?? 8080);
 const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8",
@@ -18,7 +21,7 @@ function shuffle(items) {
 }
 
 function reset(room) {
-  const selection = shuffle(Array.from({ length: 25 }, (_, index) => index + 1)).slice(0, 12);
+  const selection = shuffle(globalThis.memoryPhotos.map((_, index) => index + 1)).slice(0, 12);
   room.deck = shuffle([...selection, ...selection]);
   room.round++;
   room.revision++;
@@ -180,7 +183,7 @@ const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     if (pathname.startsWith("/api/")) return await api(request, response, pathname);
     const file = pathname === "/" ? "index.html" : pathname.slice(1);
-    if (!/^(?:index\.html|game\.js|online\.js|style\.css|photos\/(?:0[1-9]|1\d|2[0-5])\.jpg)$/.test(file)) {
+    if (!pageFiles.has(file) && !photoFiles.has(file)) {
       fail(404, "Stranica ne postoji.");
     }
     if (request.method !== "GET" && request.method !== "HEAD") fail(405, "Nepodržana radnja.");
